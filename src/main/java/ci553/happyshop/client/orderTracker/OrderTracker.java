@@ -14,21 +14,13 @@ import javafx.stage.Stage;
 import java.util.Map;
 import java.util.TreeMap;
 
-/**
- * OrderTracker class is for tracking orders and their states.
- * It displays an ordersMap(a list of orders with their associated states) in a TextArea.
- * The ordersMap data is received from the OrderHub.
- */
-
 public class OrderTracker {
     private final int WIDTH = UIStyle.trackerWinWidth;
     private final int HEIGHT = UIStyle.trackerWinHeight;
 
-    // TreeMap (orderID,state) holding order IDs and their corresponding states.
     private static final TreeMap<Integer, OrderState> ordersMap = new TreeMap<>();
-    private final TextArea taDisplay; //area to show all orderId and their state on the GUI
+    private final TextArea taDisplay;
 
-     //Constructor initializes the UI, a title Label, and a TextArea for displaying the order details.
     public OrderTracker() {
         Label laTitle = new Label("Order_ID,  State");
         laTitle.setStyle(UIStyle.labelTitleStyle);

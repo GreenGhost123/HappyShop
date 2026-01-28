@@ -23,25 +23,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 /**
- * <p>{@code OrderHub} serves as the heart of the ordering system.
- * This class implements the Singleton pattern to ensure a single instance governs
- * all order-related logic across the system.</p>
- *
- * <p> It is the central coordinator responsible for managing all orders. It handles:
- *   Creating and tracking orders
- *   Maintaining and updating the internal order map, <OrderId, OrderState>
- *   Delegating file-related operations (e.g., updating state and moving files) to OrderFileManager class
- *   Loading orders in the "ordered" and "progressing" states from storage during system startup
- *
- * <p> OrderHub also follows the Observer pattern: it notifies registered observers such as OrderTracker
- * and PickerModel whenever the order data changes, keeping the UI and business logic in sync.</p>
- *
- * <p>As the heart of the ordering system, OrderHub connects customers, pickers, and tracker,
- * managementing logic into a unified workflow.</p>
+ * Coordinator for managing all orders in the system.
  */
-
 public class OrderHub  {
-    private static OrderHub orderHub; //singleton instance
+    private static OrderHub orderHub;
 
     private final Path orderedPath = StorageLocation.orderedPath;
     private final Path progressingPath = StorageLocation.progressingPath;
@@ -51,20 +36,11 @@ public class OrderHub  {
     private TreeMap<Integer,OrderState> OrderedOrderMap = new TreeMap<>();
     private TreeMap<Integer,OrderState> progressingOrderMap = new TreeMap<>();
 
-    /**
-     * Two Lists to hold all registered OrderTracker and PickerModel observers.
-     * These observers are notified whenever the orderMap is updated,
-     * but each observer is only notified of the parts of the orderMap that are relevant to them.
-     * - OrderTrackers will be notified of the full orderMap, including all orders (ordered, progressing, collected),
-     *   but collected orders are shown for a limited time (10 seconds).
-     * - PickerModels will be notified only of orders in the "ordered" or "progressing" states, filtering out collected orders.
-     */
     private ArrayList<OrderTracker> orderTrackerList = new ArrayList<>();
     private ArrayList<PickerModel> pickerModelList = new ArrayList<>();
 
     private final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1);
 
-    //Singleton pattern
     private OrderHub() {}
     public static OrderHub getOrderHub() {
         if (orderHub == null)
@@ -72,43 +48,36 @@ public class OrderHub  {
             return orderHub;
     }
 
-    //Creates a new order using the provided list of products.
-    //and also notify picker and orderTracker
     public Order newOrder(ArrayList<Product> trolley) throws IOException, SQLException {
-        int orderId = OrderCounter.generateOrderId(); //get unique orderId
+        int orderId = OrderCounter.generateOrderId();
         String orderedDateTime = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
-        //make an Order Object: id, Ordered_state, orderedDateTime, and productsList(trolley)
         Order theOrder = new Order(orderId,OrderState.Ordered,orderedDateTime,trolley);
 
-        //write order details to file for the orderId in orderedPath (ie. orders/ordered)
         String orderDetail = theOrder.orderDetails();
         Path path = orderedPath;
         OrderFileManager.createOrderFile(path, orderId, orderDetail);
 
-        orderMap.put(orderId, theOrder.getState()); //add the order to orderMap,state is Ordered initially
-        notifyOrderTrackers(); //notify OrderTrackers
-        notifyPickerModels();//notify pickers
+        orderMap.put(orderId, theOrder.getState());
+        notifyOrderTrackers();
+        notifyPickerModels();
         
         return theOrder;
     }
 
-    //Registers an OrderTracker to receive updates about changes.
     public void registerOrderTracker(OrderTracker orderTracker){
         orderTrackerList.add(orderTracker);
     }
-     //Notifies all registered observer_OrderTrackers to update and display the latest orderMap.
+     
     public void notifyOrderTrackers(){
         for(OrderTracker orderTracker : orderTrackerList){
             orderTracker.setOrderMap(orderMap);
         }
     }
 
-    //Registers a PickerModel to receive updates about changes.
     public void registerPickerModel(PickerModel pickerModel){
         pickerModelList.add(pickerModel);
     }
 
-    //notify all pickers to show orderMap (only ordered and progressing states orders)
     public void notifyPickerModels(){
         TreeMap<Integer,OrderState> orderMapForPicker = new TreeMap<>();
         progressingOrderMap = filterOrdersByState(OrderState.Progressing);
@@ -180,7 +149,7 @@ public class OrderHub  {
         if(state.equals(OrderState.Progressing)) {
             return OrderFileManager.readOrderFile(progressingPath,orderId);
         }else{
-            return "the fuction is only for picker";
+            return "This function is only for orders in progressing state";
         }
     }
 

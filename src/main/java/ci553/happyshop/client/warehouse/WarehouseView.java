@@ -44,24 +44,9 @@ import javafx.scene.input.MouseEvent;
  */
 
 /**
- * The Warehouse interface (WarehouseView) contains two main pages:
- * a divider line is between the two pages
- * 1. Search Page:
- *    - The key data model for the search page is an observable product list.
- *    - This list is updated by the model when searching the database.
- *    - A ListView observes the product list. Whenever the list changes,
- *      the ListView automatically updates itself based on the specified cell factory.
- *
- * 2. Product Form Page:
- *    - The form page contains a ComboBox for selecting between two actions:
- *      * Editing an existing product
- *      * Adding a new product to stock
- *    - Based on the ComboBox selection, one of two VBoxes will be shown:
- *      * EditProductVBox (for editing existing products), referred to as **EditChild** in the code
- *      * NewProductVBox (for adding new products), referred to as **NewProChild** in the code
- *    - Only one VBox (EditChild or NewProChild) is active and visible at a time, depending on the selected action.
+ * UI for warehouse staff to manage stock levels and product details.
+ * Split into a search panel and a product editing/creation form.
  */
-
 public class WarehouseView  {
     private final int WIDTH = UIStyle.warehouseWinWidth;
     private final int HEIGHT = UIStyle.warehouseWinHeight;
@@ -69,34 +54,17 @@ public class WarehouseView  {
 
     public WarehouseController controller;
     private Stage viewWindow;
-    /** A reference to the main window that is used to get its bounds (position and size).
-     * This allows us to position other windows (like the History window or alert) relative to the Warehouse window.
-     * It helps in keeping the UI layout consistent by placing new windows near the Warehouse window.
-     */
 
-    //some elements in searchPage
-    TextField tfSearchKeyword; //user typing in it
-    private Label laSearchSummary; //eg. the lable shows "3 products found" after search
-    private ObservableList<Product> obeProductList; //observable product list
-    ListView<Product> obrLvProducts; //A ListView observes the product list
+    TextField tfSearchKeyword;
+    private Label laSearchSummary;
+    private ObservableList<Product> obeProductList;
+    ListView<Product> obrLvProducts;
 
-    //ProductFormPage:has two children at a time,
-    ComboBox<String> cbProductFormMode; //the first child
-    private VBox vbEditProduct; //the seceond child
-    private VBox vbNewProduct; //another second child
+    ComboBox<String> cbProductFormMode;
+    private VBox vbEditProduct;
+    private VBox vbNewProduct;
     String theProFormMode ="EDIT";
-    /** productFormPage has two children at a time,
-     * 1. cbProductFormMode: A ComboBox that holds two action types for the product form:
-     *    - "EDIT": For editing an existing product
-     *    - "NEW": For adding a new product to stock
-     * The action mode (either "EDIT" or "NEW") is stored in the 'theProFormMode' variable to keep track of the current mode.
-     *
-     * The following two second childeren swap based on the selected value of the ComboBox:
-     * 2. vbEditProduct: contains the UI elements for editing an existing product (visible when "EDIT" is selected)
-     * 2. vbNewProduct: contains the UI elements for adding a new product to stock (visible when "NEW" is selected)
-     */
 
-    //some elements in vbEditProduct, we need to getValue from them and setValue for them
     private TextField tfIdEdit;
     TextField tfPriceEdit;
     TextField tfStockEdit;
@@ -105,30 +73,18 @@ public class WarehouseView  {
     private ImageView ivProEdit;
     String userSelectedImageUriEdit;
     boolean isUserSelectedImageEdit = false;
-    /** userSelectedImageUriEdit: URI of the image selected by the user during editing.
-     * This value is retrieved from the image chooser when the user selects or changes the image for an existing product.
-     *
-     * isUserSelectedImageEdit: A flag indicating if the user has selected a new image for editing an existing product.
-     * This helps the model determine if the old image should be deleted and the new image copied to the destination folder.
-     */
+
     private Button btnAdd;
     private Button btnSub;
     private Button btnCancelEdit;
     private Button btnSubmitEdit;
-    /** Normally, buttons are not kept as instance variables. However, in this case,
-     * btnAdd, btnSub, btnCancelEdit, and btnSubmitEdit:
-     * They are kept as instance variables to manage their states (enabled/disabled) when necessary,
-     * eg. when the Cancel or Submit buttons are clicked, to prevent unintended interactions.
-     */
 
-    //some elements in vbNewProduct,we need to getValue from them and setValue for them
     TextField tfIdNewPro;
     TextField tfPriceNewPro;
     TextField tfStockNewPro;
     TextArea taDescriptionNewPro;
     private ImageView ivProNewPro;
-    String imageUriNewPro; //user slected image Uri
-    // URI of the image selected by the user for a new product. This value is retrieved from the image chooser.
+    String imageUriNewPro;
 
     public void start(Stage window) {
         VBox vbSearchPage = createSearchPage();
@@ -490,36 +446,23 @@ public class WarehouseView  {
     private void imageChooser(MouseEvent event) {
         FileChooser fileChooser = new FileChooser();
         fileChooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Images", "*.png", "*.jpg", "*.jpeg"));
-        File file = fileChooser.showOpenDialog(null); //return absolute fullpath of the user selected file
-                                                              //eg C:/Users/John/Pictures/sample.jpg
+        File file = fileChooser.showOpenDialog(null);
         if (file != null) {
-
             if (theProFormMode.equals("EDIT")) {
                 isUserSelectedImageEdit = true;
-                // Set image preview
                 ivProEdit.setImage(new Image(file.toURI().toString()));
-                // Get the selected image path, and name
-                userSelectedImageUriEdit = file.getAbsolutePath(); //eg C:\Users\shan\Desktop\mark.jpg
-                //file.getParent();  // Get the folder
-                System.out.println("Selected Image Path: " + userSelectedImageUriEdit);
-                System.out.println("Selected Image name: " + file.getName());
+                userSelectedImageUriEdit = file.getAbsolutePath();
             }
             if (theProFormMode.equals("NEW")) {
-                // Set image preview
                 ivProNewPro.setImage(new Image(file.toURI().toString()));
                 imageUriNewPro = file.getAbsolutePath();
-                System.out.println("Selected Image Path: " + imageUriNewPro);
-                System.out.println("Selected Image name: " + file.getName());
             }
         }
     }
 
     //update the product listVew of serachPage
     void updateObservableProductList( ArrayList<Product> productList) {
-        int proCounter = productList.size();
-        System.out.println(proCounter);
-        laSearchSummary.setText(proCounter + " products found");
-        laSearchSummary.setVisible(true);
+        laSearchSummary.setText(productList.size() + " products found");
         obeProductList.clear();
         obeProductList.addAll(productList);
     }
