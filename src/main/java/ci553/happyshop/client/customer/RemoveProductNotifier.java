@@ -13,37 +13,21 @@ import javafx.stage.Modality;
 import javafx.stage.Stage;
 
 /**
- * The RemoveProductNotifier class provides a dependent window that displays messages
- * and suggested actions to the customer when certain products are removed from their trolley.
- *
- * It is triggered by the CustomerModel when the customer submits a trolley that includes
- * products exceeding available stock.
- *
- * This window tracks the position of the main CustomerView window to appear nearby,
- * maintaining a cohesive and user-friendly interface.
+ * Window that notifies customers when items are removed from their trolley 
+ * due to stock changes.
  */
-
-/**
- * - The scene is created only once to avoid unnecessary recreation of the same layout.
- * - The window is created and shown only when needed. If the window is already open, it will be brought to the front.
- * - The `window` and `scene` are managed separately, allowing the scene to be reused while creating the window as needed.
- * - The window is closed and reset when the "Ok" button is clicked.
- * - The window is also closed when Cancel or Check Out(successfully) was clicked even the window is showing
- */
-
 public class RemoveProductNotifier {
-    public CustomerView cusView; //tracking the window of cusView
+    public CustomerView cusView;
 
     private static int WIDTH = UIStyle.removeProNotifierWinWidth;
     private static int HEIGHT = UIStyle.removeProNotifierWinHeight;
 
-    private Stage window; //window for ProductRemovalNotifier
-    private Scene scene; // Scene for ProductRemovalNotifier
-    private TextArea taRemoveMsg;// TextArea to display removal products messages
+    private Stage window;
+    private Scene scene;
+    private TextArea taRemoveMsg;
 
-    // Create the Scene (only once)
     private void createScene() {
-        Label laTitle = new Label("\u26A0 Some changes have been made to your trolley."); // ⚠️
+        Label laTitle = new Label("\u26A0 Some changes have been made to your trolley.");
         laTitle.setStyle(UIStyle.alertTitleLabelStyle);
 
         taRemoveMsg = new TextArea();
@@ -62,11 +46,9 @@ public class RemoveProductNotifier {
             window.close();
         });
 
-        // HBox: Customer action Label + OK button
         HBox hbCustomerAction = new HBox(20, laCustomerAction, btnOk);
         hbCustomerAction.setAlignment(Pos.CENTER_LEFT);
 
-        // Top level GridPane layout
         GridPane pane = new GridPane();
         pane.setHgap(5);
         pane.setVgap(5);

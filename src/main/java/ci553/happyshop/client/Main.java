@@ -17,22 +17,8 @@ import javafx.stage.Stage;
 import java.io.IOException;
 
 /**
- * The Main JavaFX application class. The Main class is executable directly.
- * It serves as a foundation for UI logic and starts all the clients (UI) in one go.
- *
- * This class launches all standalone clients (Customer, Picker, OrderTracker, Warehouse, EmergencyExit)
- * and links them together into a fully working system.
- *
- * It performs essential setup tasks, such as initializing the order map in the OrderHub
- * and registering observers.
- *
- * Note: Each client type can be instantiated multiple times (e.g., calling startCustomerClient() as many times as needed)
- * to simulate a multi-user environment, where multiple clients of the same type interact with the system concurrently.
- *
- * @version 1.0
- * @author  Shine Shan University of Brighton
+ * Main application class. Launches all clients and initializes the system.
  */
-
 public class Main extends Application {
 
     public static void main(String[] args) {
@@ -60,14 +46,8 @@ public class Main extends Application {
         startEmergencyExit();
     }
 
-    /** The customer GUI -search prodduct, add to trolley, cancel/submit trolley, view receipt
-     *
-     * Creates the Model, View, and Controller objects, links them together so they can communicate with each other.
-     * Also creates the DatabaseRW instance via the DatabaseRWFactory and injects it into the CustomerModel.
-     * Starts the customer interface.
-     *
-     * Also creates the RemoveProductNotifier, which tracks the position of the Customer View
-     * and is triggered by the Customer Model when needed.
+    /**
+     * Set up the customer GUI components.
      */
     private void startCustomerClient(){
         CustomerView cusView = new CustomerView();
@@ -79,20 +59,16 @@ public class Main extends Application {
         cusController.cusModel = cusModel;
         cusModel.cusView = cusView;
         cusModel.databaseRW = databaseRW;
-        cusView.start(new Stage());
 
-        //RemoveProductNotifier removeProductNotifier = new RemoveProductNotifier();
-        //removeProductNotifier.cusView = cusView;
-        //cusModel.removeProductNotifier = removeProductNotifier;
+        RemoveProductNotifier removeProductNotifier = new RemoveProductNotifier();
+        removeProductNotifier.cusView = cusView;
+        cusModel.removeProductNotifier = removeProductNotifier;
+
+        cusView.start(new Stage());
     }
 
-    /** The picker GUI, - for staff to pack customer's order,
-     *
-     * Creates the Model, View, and Controller objects for the Picker client.
-     * Links them together so they can communicate with each other.
-     * Starts the Picker interface.
-     *
-     * Also registers the PickerModel with the OrderHub to receive order notifications.
+    /**
+     * Set up the picker GUI components.
      */
     private void startPickerClient(){
         PickerModel pickerModel = new PickerModel();
@@ -119,14 +95,8 @@ public class Main extends Application {
         orderHub.initializeOrderMap();
     }
 
-    /** The Warehouse GUI- for warehouse staff to manage stock
-     * Initializes the Warehouse client's Model, View, and Controller,and links them together for communication.
-     * It also creates the DatabaseRW instance via the DatabaseRWFactory and injects it into the Model.
-     * Once the components are linked, the warehouse interface (view) is started.
-     *
-     * Also creates the dependent HistoryWindow and AlertSimulator,
-     * which track the position of the Warehouse window and are triggered by the Model when needed.
-     * These components are linked after launching the Warehouse interface.
+    /**
+     * Set up the warehouse GUI components.
      */
     private void startWarehouseClient(){
         WarehouseView view = new WarehouseView();

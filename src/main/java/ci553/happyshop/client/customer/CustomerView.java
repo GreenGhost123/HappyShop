@@ -5,9 +5,11 @@ import ci553.happyshop.utility.WinPosManager;
 import ci553.happyshop.utility.WindowBounds;
 import javafx.event.ActionEvent;
 import javafx.geometry.Pos;
+import javafx.geometry.Side;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.util.StringConverter;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
@@ -17,14 +19,9 @@ import javafx.stage.Stage;
 
 import java.io.IOException;
 import java.sql.SQLException;
-
-/**
- * The CustomerView is separated into two sections by a line :
- *
- * 1. Search Page – Always visible, allowing customers to browse and search for products.
- * 2. the second page – display either the Trolley Page or the Receipt Page
- *    depending on the current context. Only one of these is shown at a time.
- */
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
 
 public class CustomerView  {
     public CustomerController cusController;
@@ -33,21 +30,19 @@ public class CustomerView  {
     private final int HEIGHT = UIStyle.customerWinHeight;
     private final int COLUMN_WIDTH = WIDTH / 2 - 10;
 
-    private HBox hbRoot; // Top-level layout manager
-    private VBox vbTrolleyPage;  //vbTrolleyPage and vbReceiptPage will swap with each other when need
+    private HBox hbRoot;
+    private VBox vbTrolleyPage;
     private VBox vbReceiptPage;
 
-    TextField tfId; //for user input on the search page. Made accessible so it can be accessed or modified by CustomerModel
-    TextField tfName; //for user input on the search page. Made accessible so it can be accessed by CustomerModel
+    TextField tfId;
+    TextField tfName;
+    private ContextMenu suggestionsPopup;
 
-    //four controllers needs updating when program going on
-    private ImageView ivProduct; //image area in searchPage
-    private Label lbProductInfo;//product text info in searchPage
-    private TextArea taTrolley; //in trolley Page
-    private TextArea taReceipt;//in receipt page
-
-    // Holds a reference to this CustomerView window for future access and management
-    // (e.g., positioning the removeProductNotifier when needed).
+    private ImageView ivProduct;
+    private Label lbProductInfo;
+    Spinner<Integer> spQuantity;
+    private TextArea taTrolley;
+    private TextArea taReceipt;
     private Stage viewWindow;
 
     public void start(Stage window) {
@@ -55,24 +50,23 @@ public class CustomerView  {
         vbTrolleyPage = CreateTrolleyPage();
         vbReceiptPage = createReceiptPage();
 
-        // Create a divider line
         Line line = new Line(0, 0, 0, HEIGHT);
         line.setStrokeWidth(4);
         line.setStroke(Color.PINK);
         VBox lineContainer = new VBox(line);
-        lineContainer.setPrefWidth(4); // Give it some space
+        lineContainer.setPrefWidth(4);
         lineContainer.setAlignment(Pos.CENTER);
 
-        hbRoot = new HBox(10, vbSearchPage, lineContainer, vbTrolleyPage); //initialize to show trolleyPage
+        hbRoot = new HBox(10, vbSearchPage, lineContainer, vbTrolleyPage);
         hbRoot.setAlignment(Pos.CENTER);
         hbRoot.setStyle(UIStyle.rootStyle);
 
         Scene scene = new Scene(hbRoot, WIDTH, HEIGHT);
         window.setScene(scene);
         window.setTitle("🛒 HappyShop Customer Client");
-        WinPosManager.registerWindow(window,WIDTH,HEIGHT); //calculate position x and y for this window
+        WinPosManager.registerWindow(window,WIDTH,HEIGHT);
         window.show();
-        viewWindow=window;// Sets viewWindow to this window for future reference and management.
+        viewWindow=window;
     }
 
     private VBox createSearchPage() {
@@ -89,11 +83,82 @@ public class CustomerView  {
         Label laName = new Label("Name:");
         laName.setStyle(UIStyle.labelStyle);
         tfName = new TextField();
-        tfName.setPromptText("implement it if you want");
+        tfName.setPromptText("eg. Apple");
         tfName.setStyle(UIStyle.textFiledStyle);
+        
+        suggestionsPopup = new ContextMenu();
+        tfName.textProperty().addListener((obs, oldVal, newVal) -> {
+            if (newVal.length() < 1) {
+                suggestionsPopup.hide();
+                return;
+            }
+            
+            ArrayList<String> allNames = cusController.cusModel.getProductSuggestions();
+            List<String> matches = allNames.stream()
+                .filter(name -> name.toLowerCase().contains(newVal.toLowerCase()))
+                .limit(10)
+                .collect(Collectors.toList());
+            
+            if (matches.isEmpty()) {
+                suggestionsPopup.hide();
+            } else {
+                // If the only match is exactly what's already typed, don't show the popup
+                if (matches.size() == 1 && matches.get(0).equalsIgnoreCase(newVal)) {
+                    suggestionsPopup.hide();
+                    return;
+                }
+
+                suggestionsPopup.getItems().clear();
+                for (String match : matches) {
+                    MenuItem item = new MenuItem(match);
+                    item.setOnAction(e -> {
+                        tfName.setText(match);
+                        tfName.requestFocus();
+                        tfName.deselect();
+                        tfName.positionCaret(match.length());
+                    });
+                    suggestionsPopup.getItems().add(item);
+                }
+                if (!suggestionsPopup.isShowing()) {
+                    suggestionsPopup.show(tfName, Side.BOTTOM, 0, 0);
+                }
+            }
+        });
+
         HBox hbName = new HBox(10, laName, tfName);
 
-        Label laPlaceHolder = new Label(  " ".repeat(15)); //create left-side spacing so that this HBox aligns with others in the layout.
+        tfName.focusedProperty().addListener((obs, oldVal, newVal) -> {
+            if (!newVal) {
+                suggestionsPopup.hide();
+            }
+        });
+
+        Label laQuantity = new Label("Qty:     ");
+        laQuantity.setStyle(UIStyle.labelStyle);
+        spQuantity = new Spinner<>(1, 100, 1);
+        spQuantity.setEditable(true);
+        spQuantity.setPrefWidth(80);
+        spQuantity.setStyle(UIStyle.textFiledStyle);
+
+        spQuantity.getValueFactory().setConverter(new StringConverter<Integer>() {
+            @Override
+            public String toString(Integer value) {
+                return value == null ? "1" : value.toString();
+            }
+            @Override
+            public Integer fromString(String string) {
+                try {
+                    int val = Integer.parseInt(string);
+                    return (val < 1) ? 1 : val;
+                } catch (NumberFormatException e) {
+                    return 1;
+                }
+            }
+        });
+
+        HBox hbQuantity = new HBox(10, laQuantity, spQuantity);
+
+        Label laPlaceHolder = new Label(  " ".repeat(15));
         Button btnSearch = new Button("Search");
         btnSearch.setStyle(UIStyle.buttonStyle);
         btnSearch.setOnAction(this::buttonClicked);
@@ -105,17 +170,17 @@ public class CustomerView  {
         ivProduct = new ImageView("imageHolder.jpg");
         ivProduct.setFitHeight(60);
         ivProduct.setFitWidth(60);
-        ivProduct.setPreserveRatio(true); // Image keeps its original shape and fits inside 60×60
-        ivProduct.setSmooth(true); //make it smooth and nice-looking
+        ivProduct.setPreserveRatio(true);
+        ivProduct.setSmooth(true);
 
         lbProductInfo = new Label("Thank you for shopping with us.");
         lbProductInfo.setWrapText(true);
-        lbProductInfo.setMinHeight(Label.USE_PREF_SIZE);  // Allow auto-resize
+        lbProductInfo.setMinHeight(Label.USE_PREF_SIZE);
         lbProductInfo.setStyle(UIStyle.labelMulLineStyle);
         HBox hbSearchResult = new HBox(5, ivProduct, lbProductInfo);
         hbSearchResult.setAlignment(Pos.CENTER_LEFT);
 
-        VBox vbSearchPage = new VBox(15, laPageTitle, hbId, hbName, hbBtns, hbSearchResult);
+        VBox vbSearchPage = new VBox(15, laPageTitle, hbId, hbName, hbQuantity, hbBtns, hbSearchResult);
         vbSearchPage.setPrefWidth(COLUMN_WIDTH);
         vbSearchPage.setAlignment(Pos.TOP_CENTER);
         vbSearchPage.setStyle("-fx-padding: 15px;");
@@ -158,7 +223,7 @@ public class CustomerView  {
         taReceipt.setEditable(false);
         taReceipt.setPrefSize(WIDTH/2, HEIGHT-50);
 
-        Button btnCloseReceipt = new Button("OK & Close"); //btn for closing receipt and showing trolley page
+        Button btnCloseReceipt = new Button("OK & Close");
         btnCloseReceipt.setStyle(UIStyle.buttonStyle);
 
         btnCloseReceipt.setOnAction(this::buttonClicked);
@@ -176,7 +241,7 @@ public class CustomerView  {
             Button btn = (Button)event.getSource();
             String action = btn.getText();
             if(action.equals("Add to Trolley")){
-                showTrolleyOrReceiptPage(vbTrolleyPage); //ensure trolleyPage shows if the last customer did not close their receiptPage
+                showTrolleyOrReceiptPage(vbTrolleyPage);
             }
             if(action.equals("OK & Close")){
                 showTrolleyOrReceiptPage(vbTrolleyPage);
@@ -192,7 +257,6 @@ public class CustomerView  {
 
 
     public void update(String imageName, String searchResult, String trolley, String receipt) {
-
         ivProduct.setImage(new Image(imageName));
         lbProductInfo.setText(searchResult);
         taTrolley.setText(trolley);
@@ -202,8 +266,6 @@ public class CustomerView  {
         }
     }
 
-    // Replaces the last child of hbRoot with the specified page.
-    // the last child is either vbTrolleyPage or vbReceiptPage.
     private void showTrolleyOrReceiptPage(Node pageToShow) {
         int lastIndex = hbRoot.getChildren().size() - 1;
         if (lastIndex >= 0) {

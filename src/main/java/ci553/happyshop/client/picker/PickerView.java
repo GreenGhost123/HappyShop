@@ -6,22 +6,11 @@ import javafx.event.ActionEvent;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
 import java.io.IOException;
-
-/**
- * The Order Picker window is for staff to prepare customer's order.
- * It contains two root views:
- * 1. vbOrderMapRoot - the default view, displaying available orders awaiting assignment.
- * 2. vbOrderDetailRoot - displayed once a picker is assigned an order, allowing them to view
- *    and prepare the order.
- *
- * The window initially shows the orderMapRoot.
- * Once an order is assigned to a picker,the view switches to orderDetailToot.
- * The view switches to orderMapRoot for the next task after the order is prepared and collected by customer.
- */
 
 public class PickerView  {
     public PickerController pickerController;
@@ -33,14 +22,9 @@ public class PickerView  {
     private VBox vbOrderMapRoot;
     private VBox vbOrderDetailRoot;
 
-    //Three controllers needs updating when program going on
     private TextArea taOrderMap = new TextArea();
-          // TextArea for displaying a list of orders and their states(orderId → state)
     private TextArea taOrderDetail = new TextArea();
-        // TextArea for displaying detailed information about the selected order after it is assigned to the picker.
     private Label laDetailRootTitle;
-       // Label used as the title for the Order Detail section.
-       // Reminds the picker not to close the window if the order hasn't been collected by the customer.
 
     public void start(Stage window) {
         vbOrderMapRoot = createOrderMapRoot();
@@ -68,11 +52,18 @@ public class PickerView  {
         taOrderMap.setPrefSize(WIDTH, HEIGHT - 100);
         taOrderMap.setStyle(UIStyle.textFiledStyle);
 
-        Button btnProgressing = new Button("Progressing");
+        Button btnProgressing = new Button("Add to My Pick List");
         btnProgressing.setOnAction(this::buttonClicked);
         btnProgressing.setStyle(UIStyle.buttonStyle);
 
-        VBox vbOrdersListRoot = new VBox(15, laOrderMapRootTitle, taOrderMap, btnProgressing);
+        Button btnToDetails = new Button("View My Pick List");
+        btnToDetails.setOnAction(e -> scene.setRoot(vbOrderDetailRoot));
+        btnToDetails.setStyle(UIStyle.buttonStyle);
+
+        HBox hbBtns = new HBox(15, btnProgressing, btnToDetails);
+        hbBtns.setAlignment(Pos.CENTER);
+
+        VBox vbOrdersListRoot = new VBox(15, laOrderMapRootTitle, taOrderMap, hbBtns);
         vbOrdersListRoot.setAlignment(Pos.TOP_CENTER);
         vbOrdersListRoot.setStyle(UIStyle.rootStyleYellow);
 
@@ -80,7 +71,7 @@ public class PickerView  {
     }
 
     private VBox createOrderDetailRoot() {
-        laDetailRootTitle = new Label("Progressing Order Details");
+        laDetailRootTitle = new Label("My Progressing Orders");
         laDetailRootTitle.setStyle(UIStyle.labelTitleStyle);
 
         taOrderDetail.setEditable(false);
@@ -88,11 +79,18 @@ public class PickerView  {
         taOrderDetail.setText("Order details");
         taOrderDetail.setStyle(UIStyle.textFiledStyle);
 
-        Button btnCollected = new Button("Customer Collected");
+        Button btnBack = new Button("Add More Orders");
+        btnBack.setOnAction(e -> scene.setRoot(vbOrderMapRoot));
+        btnBack.setStyle(UIStyle.buttonStyle);
+
+        Button btnCollected = new Button("All Collected");
         btnCollected.setOnAction(this::buttonClicked);
         btnCollected.setStyle(UIStyle.buttonStyle);
 
-        VBox vbOrderDetailsRoot = new VBox(15, laDetailRootTitle, taOrderDetail, btnCollected);
+        HBox hbBtns = new HBox(15, btnBack, btnCollected);
+        hbBtns.setAlignment(Pos.CENTER);
+
+        VBox vbOrderDetailsRoot = new VBox(15, laDetailRootTitle, taOrderDetail, hbBtns);
         vbOrderDetailsRoot.setAlignment(Pos.TOP_CENTER);
         vbOrderDetailsRoot.setStyle(UIStyle.rootStyleBlue);
 
@@ -105,12 +103,11 @@ public class PickerView  {
         try {
             // Based on the button's text, performs the appropriate action and switches the displayed root.
             switch (btnText) {
-                case "Progressing":
-                    scene.setRoot(vbOrderDetailRoot); // switch to OrderDetailRoot
+                case "Add to My Pick List":
                     pickerController.doProgressing();
                     break;
 
-                case "Customer Collected":
+                case "All Collected":
                     pickerController.doCollected();
                     scene.setRoot(vbOrderMapRoot); // switch back to orderMapRoot
                     break;
@@ -123,6 +120,6 @@ public class PickerView  {
     void update(String strOrderMap, String strOrderDetail) {
         taOrderMap.setText(strOrderMap);
         taOrderDetail.setText(strOrderDetail);
-        laDetailRootTitle.setText("Progressing Order Details");
+        laDetailRootTitle.setText("My Progressing Orders");
     }
 }

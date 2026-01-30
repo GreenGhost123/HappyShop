@@ -62,40 +62,31 @@ public class WarehouseModel {
 
     void doSearch() throws SQLException {
         String keyword = view.tfSearchKeyword.getText().trim();
-        if (!keyword.equals("")) {
+        if (!keyword.isEmpty()) {
             productList = databaseRW.searchProduct(keyword);
-        }
-        else{
+        } else {
             productList.clear();
-            System.out.println("please type product ID or name to search");
         }
         updateView(UpdateForAction.BtnSearch);
     }
 
     void doDelete() throws SQLException, IOException {
-        System.out.println("delete gets called in model");
         Product pro  = view.obrLvProducts.getSelectionModel().getSelectedItem();
         if (pro != null ) {
             theSelectedPro = pro;
-            productList.remove(theSelectedPro); //remove the product from product List
+            productList.remove(theSelectedPro); 
 
-            //update databse: delete the product from database
             databaseRW.deleteProduct(theSelectedPro.getProductId());
 
-            //delete the image from imageFolder "images/"
-            String imageName = theSelectedPro.getProductImageName(); //eg 0011.jpg;
+            String imageName = theSelectedPro.getProductImageName(); 
             ImageFileManager.deleteImageFile(StorageLocation.imageFolder, imageName);
 
             updateView(UpdateForAction.BtnDelete);
             theSelectedPro = null;
         }
-        else{
-            System.out.println("No product was selected");
-        }
     }
 
     void doEdit() {
-        System.out.println("Edit gets called in model");
         Product pro = view.obrLvProducts.getSelectionModel().getSelectedItem();
         if (pro != null) {
             theSelectedPro = pro;
@@ -106,15 +97,10 @@ public class WarehouseModel {
 
             String relativeImageUri = StorageLocation.imageFolder + theSelectedPro.getProductImageName();
             Path imageFullPath = Paths.get(relativeImageUri).toAbsolutePath();
-            displayImageUrlEdit = imageFullPath.toUri().toString();//build the full path Uri
+            displayImageUrlEdit = imageFullPath.toUri().toString();
 
-            System.out.println("get new pro image name: " + displayImageUrlEdit);
             updateView(UpdateForAction.BtnEdit);
         }
-        else{
-            System.out.println("No product was selected");
-        }
-
     }
 
     void doCancel(){
@@ -137,39 +123,29 @@ public class WarehouseModel {
     }
 
     private void doSubmitEdit() throws IOException, SQLException {
-        System.out.println("ok edit is called");
-        if(theSelectedPro!=null) {
-            String id=theSelectedPro.getProductId();
-            System.out.println("theSelectedPro " + id); //debug purpose
+        if (theSelectedPro != null) {
+            String id = theSelectedPro.getProductId();
             String imageName = theSelectedPro.getProductImageName();
 
-            String textPrice =view.tfPriceEdit.getText().trim();
-            String textStock =view.tfStockEdit.getText().trim();
+            String textPrice = view.tfPriceEdit.getText().trim();
+            String textStock = view.tfStockEdit.getText().trim();
             String description = view.taDescriptionEdit.getText().trim();
 
-            if(view.isUserSelectedImageEdit == true){  //if the user changed image
-                ImageFileManager.deleteImageFile(StorageLocation.imageFolder, imageName); //delete the old image
-                //copy the user selected image to project image folder
-                //we use productId as image name, but we need to get its extension from the user selected image
-                String newImageNameWithExtension = ImageFileManager.copyFileToDestination(view.userSelectedImageUriEdit, StorageLocation.imageFolder,id);
-                imageName = newImageNameWithExtension;
+            if (view.isUserSelectedImageEdit) {
+                ImageFileManager.deleteImageFile(StorageLocation.imageFolder, imageName);
+                imageName = ImageFileManager.copyFileToDestination(view.userSelectedImageUriEdit, StorageLocation.imageFolder, id);
             }
 
-            if(validateInputEditChild(textPrice,textStock,description)==false){
+            if (!validateInputEditChild(textPrice, textStock, description)) {
                 updateView(UpdateForAction.ShowInputErrorMsg);
-            }
-            else{
+            } else {
                 double price = Double.parseDouble(textPrice);
-                int stock= Integer.parseInt(textStock);
-                //update datbase
-                databaseRW.updateProduct(id,description,price,imageName,stock);
+                int stock = Integer.parseInt(textStock);
+                databaseRW.updateProduct(id, description, price, imageName, stock);
 
                 updateView(UpdateForAction.BtnSummitEdit);
-                theSelectedPro=null;
+                theSelectedPro = null;
             }
-        }
-        else{
-            System.out.println("No Product Selected");
         }
     }
 
@@ -213,28 +189,20 @@ public class WarehouseModel {
     }
 
     private void doSubmitNew() throws SQLException, IOException {
-        System.out.println("Adding new Pro in model");
-
-        //all info(input from user) about the new product
         theNewProId = view.tfIdNewPro.getText().trim();
         String textPrice = view.tfPriceNewPro.getText().trim();
         String textStock = view.tfStockNewPro.getText().trim();
         String description = view.taDescriptionNewPro.getText().trim();
-        String iPath = view.imageUriNewPro; //image Path from the imageChooser in View class
+        String iPath = view.imageUriNewPro;
 
-        //validate input
-        if (validateInputNewProChild(theNewProId, textPrice, textStock, description, iPath) ==false) {
+        if (validateInputNewProChild(theNewProId, textPrice, textStock, description, iPath) == false) {
             updateView(UpdateForAction.ShowInputErrorMsg);
         } else {
-            //copy the user selected image to project image folder and using productId as image name
-            //and get the image extension from the source image, we write this name to database
-            String imageNameWithExtension = ImageFileManager.copyFileToDestination(view.imageUriNewPro, StorageLocation.imageFolder,theNewProId);
+            String imageNameWithExtension = ImageFileManager.copyFileToDestination(view.imageUriNewPro, StorageLocation.imageFolder, theNewProId);
             double price = Double.parseDouble(textPrice);
             int stock = Integer.parseInt(textStock);
 
-            //insertNewProduct to databse (String id, String des,double price,String image,int stock)
-            //a record in databse looks like ('0001', '40 inch TV', 269.00,'0001TV.jpg',100)"
-            databaseRW.insertNewProduct(theNewProId,description,price,imageNameWithExtension,stock);
+            databaseRW.insertNewProduct(theNewProId, description, price, imageNameWithExtension, stock);
             updateView(UpdateForAction.BtnSummitNew);
             theNewProId = null;
         }

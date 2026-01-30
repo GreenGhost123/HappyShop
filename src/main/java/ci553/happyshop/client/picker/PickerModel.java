@@ -4,70 +4,38 @@ import ci553.happyshop.orderManagement.OrderHub;
 import ci553.happyshop.orderManagement.OrderState;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
-
-/**
- * PickerModel represents the logic order picker.
- * PickerModel handles two main responsibilities:
- * 1. Observing OrderHub.
- * 2. Notifying PickerView to Updates user interface.
- *
- * 1. Observing OrderHub.
- * PickerModel is an observer of  OrderHub, receiving orderMap from OrderHub.
- * When a picker claims a task, PickerModel:
- * - Retrieves the first unlocked order from the orderMap.
- * - Locks the selected order to prevent other pickers from accessing it.
- * - Notifies OrderHub to update the orderMap, and begin preparation of the order.
- *
- * Once the order is collected by the customer, PickerModel:
- * - Unlocks the order.
- * - Notifies OrderHub to update the orderMap.
- * - Begins the next task if available.
- *
- * All changes in order state are centralized through OrderHub to ensure synchronization.
- * No picker directly changes the display before OrderHub updates the shared orderMap;
- * instead, each PickerModel waits for OrderHub's notification to refresh its state.
- *
- * Imagine the interaction flow:
- * PickerModel: "Hey OrderHub, I found an order that needs to be prepared. Please update the orderMap."
- * OrderHub: "Got it. I'll update the orderMap first."
- * OrderHub (after updating): "Attention all pickers: the orderMap has changed. Please refresh your views."
- *
- * This ensures that all PickerModels stay in sync by only updating their local state
- * in response to centralized changes made by the OrderHub.
- */
+import ci553.happyshop.catalogue.Product;
+import ci553.happyshop.utility.ProductListFormatter;
 
 public class PickerModel {
     public PickerView pickerView;
     private OrderHub orderHub = OrderHub.getOrderHub();
 
-    //two elements that need to be passed to PickerView for updating.
     private String displayTaOrderMap="";
     private String displayTaOrderDetail ="";
 
-    // TreeMap (orderID,state) holding order IDs and their corresponding states.
     private static TreeMap<Integer, OrderState> orderMap = new TreeMap<>();
-    private static TreeSet<Integer> lockedOrderIds = new TreeSet<>(); // Track locked orders by orderId
+    private static TreeSet<Integer> lockedOrderIds = new TreeSet<>();
 
-    private int theOrderId=0; //Order ID assigned to a picker;
-                              // 0 means no order is currently assigned.
+    private TreeSet<Integer> assignedOrderIds = new TreeSet<>();
     private OrderState theOrderState;
 
     /**
-     * Attempts to find an unlocked order for this picker and mark it as progressing.
-     * The order will be locked to prevent other pickers from accessing it.
-     * Only the first unlocked order found will be processed.
+     * Finds an unassigned 'Ordered' item and claims it for this picker.
      */
     public void doProgressing() throws IOException {
         for (Map.Entry<Integer, OrderState> entry : orderMap.entrySet()) {
             int orderId = entry.getKey();
-            if (!isOrderLocked(orderId)) { // Find the first unlocked order
+            if (entry.getValue() == OrderState.Ordered && !isOrderLocked(orderId)) { // Find the first unlocked order
                 lockOrder(orderId);// Lock the order to prevent other pickers from taking it
-                theOrderId = orderId; // Save the assigned orderId to this picker and update its state
+                assignedOrderIds.add(orderId); // Save the assigned orderId to this picker
                 theOrderState = OrderState.Progressing;
-                notifyOrderHub();// Notify the OrderHub about the state change
+                notifyOrderHub(orderId);// Notify the OrderHub about the state change
                 updatePickerView(); // Refresh picker view
                 return; // Exit after handling one order
             }
@@ -95,13 +63,15 @@ public class PickerModel {
     }
 
     public void doCollected() throws IOException {
-        if(theOrderId!=0 && isOrderLocked(theOrderId)){
+        if (!assignedOrderIds.isEmpty()) {
             theOrderState = OrderState.Collected;
-            notifyOrderHub(); // Notify the OrderHub about the state change
+            for (int orderId : assignedOrderIds) {
+                notifyOrderHub(orderId); // Notify the OrderHub about the state change
+                unlockOrder(orderId); // Remove from globally locked orders
+            }
+            assignedOrderIds.clear();
             displayTaOrderDetail = "";
-            updatePickerView(); // update picker view
-            theOrderId=0;  //reset to no order is with the picker
-            unlockOrder(theOrderId);//remove the order from locked orderId set
+            updatePickerView();
         }
     }
 
@@ -115,12 +85,114 @@ public class PickerModel {
     //Notifies the OrderHub of a change in the order state.
     //If the order is moving to the 'Progressing' state, asks OrderHub to read the order detail
     // from the file system for displaying in the pickerView.
-    private void notifyOrderHub() throws IOException {
-        orderHub.changeOrderStateMoveFile(theOrderId, theOrderState);
+    private void notifyOrderHub(int orderId) throws IOException {
+        orderHub.changeOrderStateMoveFile(orderId, theOrderState);
         if (theOrderState == OrderState.Progressing) {
-            // Read order file, ie. order details
-            displayTaOrderDetail = orderHub.getOrderDetailForPicker(theOrderId);
+            // Rebuild consolidated order details
+            displayTaOrderDetail = buildConsolidatedOrderDetail();
         }
+    }
+
+    private String buildConsolidatedOrderDetail() throws IOException {
+        if (assignedOrderIds.isEmpty()) return "";
+        
+        ArrayList<Product> allProducts = new ArrayList<>();
+        for (int id : assignedOrderIds) {
+            String details = orderHub.getOrderDetailForPicker(id);
+            allProducts.addAll(parseProductsFromDetails(details));
+        }
+
+        ArrayList<Product> consolidated = consolidateProducts(allProducts);
+        
+        StringBuilder sb = new StringBuilder("=== Consolidated Pick List ===\n\n");
+        sb.append("--- TOTAL ITEMS TO COLLECT ---\n");
+        sb.append(ProductListFormatter.buildString(consolidated));
+        sb.append("\n");
+        
+        sb.append("--- ORDER BREAKDOWN ---\n");
+        for (int id : assignedOrderIds) {
+            sb.append("Order #").append(id).append(":\n");
+            sb.append(orderHub.getOrderDetailForPicker(id)).append("\n");
+            sb.append("-".repeat(30)).append("\n");
+        }
+        return sb.toString();
+    }
+
+    private ArrayList<Product> parseProductsFromDetails(String details) {
+        ArrayList<Product> products = new ArrayList<>();
+        String[] lines = details.split("\n");
+        boolean itemsSection = false;
+        
+        for (String line : lines) {
+            if (line.trim().equals("Items:")) {
+                itemsSection = true;
+                continue;
+            }
+            if (itemsSection) {
+                if (line.startsWith("---") || line.contains("Total")) {
+                    break;
+                }
+                // Expected format from ProductListFormatter: " 0001    Description        ( 2) £  29.99"
+                String trimmed = line.trim();
+                if (trimmed.isEmpty()) continue;
+                
+                try {
+                    String[] parts = trimmed.split("\\s+");
+                    if (parts.length >= 3) {
+                        String id = parts[0];
+                        // Description might have spaces, and quantity is in (n) format
+                        int qtyIndex = -1;
+                        for (int i = 1; i < parts.length; i++) {
+                            if (parts[i].startsWith("(")) {
+                                qtyIndex = i;
+                                break;
+                            }
+                        }
+                        
+                        if (qtyIndex != -1) {
+                            String qtyStr = parts[qtyIndex].replace("(", "").replace(")", "");
+                            int qty = Integer.parseInt(qtyStr);
+                            
+                            // Extract description
+                            StringBuilder descBuilder = new StringBuilder();
+                            for (int i = 1; i < qtyIndex; i++) {
+                                descBuilder.append(parts[i]).append(" ");
+                            }
+                            String description = descBuilder.toString().trim();
+                            
+                            // Extract price (last part, starts with £)
+                            String priceStr = parts[parts.length - 1].replace("£", "");
+                            double totalPrice = Double.parseDouble(priceStr);
+                            double unitPrice = totalPrice / qty;
+                            
+                            Product p = new Product(id, description, "", unitPrice, 0);
+                            p.setOrderedQuantity(qty);
+                            products.add(p);
+                        }
+                    }
+                } catch (Exception e) {
+                    System.err.println("Could not parse order line: " + line);
+                }
+            }
+        }
+        return products;
+    }
+
+    private ArrayList<Product> consolidateProducts(ArrayList<Product> proList) {
+        Map<String, Product> grouped = new TreeMap<>();
+        for (Product p : proList) {
+            String id = p.getProductId();
+            if (grouped.containsKey(id)) {
+                Product existing = grouped.get(id);
+                existing.setOrderedQuantity(existing.getOrderedQuantity() + p.getOrderedQuantity());
+            } else {
+                Product clone = new Product(p.getProductId(), p.getProductDescription(),
+                        p.getProductImageName(), p.getUnitPrice(), p.getStockQuantity());
+                clone.setOrderedQuantity(p.getOrderedQuantity());
+                grouped.put(id, clone);
+            }
+        }
+        return new ArrayList<>(grouped.values());
     }
 
     // Sets the order map with new data and refreshes the display.
